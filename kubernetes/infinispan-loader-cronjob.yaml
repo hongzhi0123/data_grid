@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: infinispan-loader
+  labels:
+    app: infinispan-loader
+spec:
+  schedule: "0 */12 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: infinispan-loader
+              image: infinispan-loader:latest
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: JAVA_OPTS
+                  value: "-Djgroups.tcp.address=0.0.0.0 -Djgroups.bind_addr=0.0.0.0"
+                - name: KUBERNETES_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: KUBERNETES_LABELS
+                  value: "app=infinispan-service"
+                # Point to a real data source URL in production
+                # - name: DATA_SOURCE_URL
+                #   value: "https://api.example.com/companies.csv"
+                - name: DATA_MOCK_TOTAL
+                  value: "10000"
+              resources:
+                requests:
+                  memory: "256Mi"
+                  cpu: "250m"
+                limits:
+                  memory: "512Mi"
+                  cpu: "500m"
+          restartPolicy: Never

@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hazelcast-service
+  labels:
+    app: hazelcast-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hazelcast-service
+  template:
+    metadata:
+      labels:
+        app: hazelcast-service
+    spec:
+      containers:
+        - name: hazelcast-service
+          image: hazelcast-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+            - containerPort: 5701
+              name: hazelcast
+          env:
+            - name: JAVA_OPTS
+              value: "-Dhazelcast.kubernetes.enabled=true -Dhazelcast.kubernetes.service-name=hazelcast-service -Dhazelcast.kubernetes.namespace=$(POD_NAMESPACE)"
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: HZ_CLUSTERNAME
+              value: "company-data-grid"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hazelcast-service
+  labels:
+    app: hazelcast-service
+spec:
+  selector:
+    app: hazelcast-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: hazelcast
+      port: 5701
+      targetPort: hazelcast
+  type: ClusterIP

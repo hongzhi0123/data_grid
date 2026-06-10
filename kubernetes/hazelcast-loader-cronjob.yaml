@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hazelcast-loader
+  labels:
+    app: hazelcast-loader
+spec:
+  schedule: "0 */12 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: hazelcast-loader
+              image: hazelcast-loader:latest
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: JAVA_OPTS
+                  value: "-Dhazelcast.kubernetes.enabled=true -Dhazelcast.kubernetes.service-name=hazelcast-service -Dhazelcast.kubernetes.namespace=$(POD_NAMESPACE)"
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: HZ_CLUSTERNAME
+                  value: "company-data-grid"
+                # Point to a real data source URL in production
+                # - name: DATA_SOURCE_URL
+                #   value: "https://api.example.com/companies.csv"
+                - name: DATA_MOCK_TOTAL
+                  value: "10000"
+              resources:
+                requests:
+                  memory: "256Mi"
+                  cpu: "250m"
+                limits:
+                  memory: "512Mi"
+                  cpu: "500m"
+          restartPolicy: Never

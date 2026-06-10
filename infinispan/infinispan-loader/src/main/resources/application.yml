@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: infinispan-loader
+  main:
+    web-application-type: none
+
+# Set a data source URL to download real data, or leave empty for mock data
+# data.source.url: https://example.com/api/companies.csv
+data:
+  source:
+    url: ""
+  mock:
+    total: 10000
