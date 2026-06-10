@@ -111,7 +111,22 @@ You can run both approaches simultaneously on different ports — they use diffe
 | **Spring Boot integration** | Via `hazelcast-spring` → auto-configures `HazelcastInstance` | Manual `@Bean` for `EmbeddedCacheManager` (starter available but not required) |
 | **API maturity** | Stable, no deprecation warnings in current version | `DefaultCacheManager(GlobalConfiguration, Configuration)` deprecated in 14.x (still works) |
 | **Kubernetes discovery** | Built into core (`hazelcast` artifact) since 4.x | Requires `jgroups-kubernetes` dependency + custom JGroups stack config |
+| **Local testing** | Auto-discovers `hazelcast.xml`, Spring Boot creates `HazelcastInstance` bean automatically | Manual `@Bean` for `EmbeddedCacheManager`, needs `infinispan-core` dependency |
+| **K8s ecosystem maturity** | Mature operator/Helm ecosystem, K8s-native from early on | Operator exists but is heavier, more suited for client-server topology |
 | **Learning curve** | Lower — simpler config, one XML file | Higher — multiple builder classes, JGroups stack config |
+
+## Recommendation
+
+For this use case (embedded data grid, ~10K records, read-heavy, write-every-12h, OpenShift), **Hazelcast is the recommended choice** because:
+
+- **Lower operational complexity** — one XML config file vs programmatic builders + JGroups stack wiring. Kubernetes discovery is built into the core artifact since 4.x; no extra dependencies needed.
+- **Cleaner Spring Boot integration** — `hazelcast-spring` auto-configures the `HazelcastInstance` bean from a classpath `hazelcast.xml` without any manual `@Bean` definitions.
+- **No deprecation noise** — the API surface used here is stable. Infinispan 14.x deprecates the `DefaultCacheManager` constructor this project relies on.
+- **Smaller dependency footprint** — Hazelcast core + spring vs Infinispan core + JGroups + optional kubernetes extras.
+
+Both handle the technical requirements equally well (distribution, failover, putIfAbsent for safe restore). The deciding factor is operational simplicity.
+
+**Infinispan is the better choice** when you need features beyond this use case: transactions across multiple caches, Hot Rod protocol for polyglot clients, server-side scripting, or cross-site replication. For a straightforward embedded grid on OpenShift, Hazelcast offers a simpler path.
 
 ## OpenShift Deployment
 
