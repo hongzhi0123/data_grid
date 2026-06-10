@@ -41,6 +41,10 @@ public class CompanyRepository {
         records.forEach(r -> companyCache.put(r.getId(), r));
     }
 
+    public void putIfAbsent(CompanyRecord record) {
+        companyCache.putIfAbsent(record.getId(), record);
+    }
+
     public void delete(String id) {
         companyCache.remove(id);
     }

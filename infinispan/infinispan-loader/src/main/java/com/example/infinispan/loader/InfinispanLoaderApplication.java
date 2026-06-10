@@ -1,15 +1,18 @@
 package com.example.infinispan.loader;
 
 import com.example.model.CompanyRecord;
+import com.example.model.backup.BackupManager;
 import org.infinispan.Cache;
 import org.infinispan.manager.EmbeddedCacheManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.ApplicationContext;
 
+import java.nio.file.Path;
 import java.util.List;
 
 @SpringBootApplication
@@ -20,13 +23,16 @@ public class InfinispanLoaderApplication implements CommandLineRunner {
     private final EmbeddedCacheManager cacheManager;
     private final DataDownloader dataDownloader;
     private final ApplicationContext applicationContext;
+    private final Path backupPath;
 
     public InfinispanLoaderApplication(EmbeddedCacheManager cacheManager,
                                        DataDownloader dataDownloader,
-                                       ApplicationContext applicationContext) {
+                                       ApplicationContext applicationContext,
+                                       @Value("${backup.file.path}") Path backupPath) {
         this.cacheManager = cacheManager;
         this.dataDownloader = dataDownloader;
         this.applicationContext = applicationContext;
+        this.backupPath = backupPath;
     }
 
     public static void main(String[] args) {
@@ -49,6 +55,10 @@ public class InfinispanLoaderApplication implements CommandLineRunner {
                 companyCache.put(company.getId(), company);
             }
             log.info("Successfully stored {} records in Infinispan", companyCache.size());
+
+            log.info("Writing backup to {}", backupPath);
+            BackupManager.save(companies, backupPath);
+            log.info("Backup saved");
 
         } catch (Exception e) {
             log.error("Failed to load data", e);

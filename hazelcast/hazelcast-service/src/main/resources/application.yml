@@ -5,6 +5,10 @@ spring:
   application:
     name: hazelcast-service
 
+backup:
+  file:
+    path: ./backup/companies.json
+
 management:
   endpoints:
     web:

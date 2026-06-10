@@ -32,6 +32,11 @@ spec:
                   fieldPath: metadata.namespace
             - name: HZ_CLUSTERNAME
               value: "company-data-grid"
+            - name: BACKUP_FILE_PATH
+              value: /backup/companies.json
+          volumeMounts:
+            - name: backup-volume
+              mountPath: /backup
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -51,6 +56,10 @@ spec:
             limits:
               memory: "512Mi"
               cpu: "500m"
+      volumes:
+        - name: backup-volume
+          persistentVolumeClaim:
+            claimName: data-grid-backup-pvc
 ---
 apiVersion: v1
 kind: Service

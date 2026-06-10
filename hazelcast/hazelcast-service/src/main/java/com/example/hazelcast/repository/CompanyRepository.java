@@ -41,6 +41,10 @@ public class CompanyRepository {
         records.forEach(r -> companyMap.put(r.getId(), r));
     }
 
+    public void putIfAbsent(CompanyRecord record) {
+        companyMap.putIfAbsent(record.getId(), record);
+    }
+
     public void delete(String id) {
         companyMap.delete(id);
     }

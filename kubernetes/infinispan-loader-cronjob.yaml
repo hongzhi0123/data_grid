@@ -28,6 +28,11 @@ spec:
                 #   value: "https://api.example.com/companies.csv"
                 - name: DATA_MOCK_TOTAL
                   value: "10000"
+                - name: BACKUP_FILE_PATH
+                  value: /backup/companies.json
+              volumeMounts:
+                - name: backup-volume
+                  mountPath: /backup
               resources:
                 requests:
                   memory: "256Mi"
@@ -35,4 +40,8 @@ spec:
                 limits:
                   memory: "512Mi"
                   cpu: "500m"
+          volumes:
+            - name: backup-volume
+              persistentVolumeClaim:
+                claimName: data-grid-backup-pvc
           restartPolicy: Never

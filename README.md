@@ -7,32 +7,36 @@ Java Maven projects comparing Hazelcast and Infinispan as distributed data grids
 ```
 data-grid-comparison/
 ├── pom.xml                                  # Parent POM (Java 17, Spring Boot 3.2.5)
-├── company-model/                           # Shared POJO
+├── company-model/                           # Shared POJO + backup utility
 │   └── src/main/java/com/example/model/
-│       └── CompanyRecord.java               # id, name, country, List<String> permissions
+│       ├── CompanyRecord.java               # id, name, country, List<String> permissions
+│       └── backup/BackupManager.java        # Atomic JSON save/load for cold-start recovery
 ├── hazelcast/
 │   ├── hazelcast-service/                   # Spring Boot web + embedded Hazelcast
 │   │   └── src/main/java/com/example/hazelcast/
 │   │       ├── HazelcastServiceApplication.java
-│   │       ├── controller/CompanyController.java   # REST: GET, GET/{id}, GET/country/{country}
-│   │       └── repository/CompanyRepository.java   # IMap wrapper
+│   │       ├── HazelcastBackupRestorer.java       # @PostConstruct restore from backup
+│   │       ├── controller/CompanyController.java  # REST: GET, GET/{id}, GET/country/{country}
+│   │       └── repository/CompanyRepository.java  # IMap wrapper
 │   └── hazelcast-loader/                    # CronJob: download → populate map
 │       └── src/main/java/com/example/hazelcast/loader/
-│           ├── HazelcastLoaderApplication.java     # CommandLineRunner
-│           └── DataDownloader.java                 # HTTP fetch or mock 10k records
+│           ├── HazelcastLoaderApplication.java    # CommandLineRunner + backup save
+│           └── DataDownloader.java                # HTTP fetch or mock 10k records
 ├── infinispan/
 │   ├── infinispan-service/                  # Spring Boot web + embedded Infinispan
 │   │   └── src/main/java/com/example/infinispan/
-│   │       ├── InfinispanServiceApplication.java
-│   │       ├── config/InfinispanConfig.java        # EmbeddedCacheManager @Bean
-│   │       ├── controller/CompanyController.java   # REST identical to hazelcast
-│   │       └── repository/CompanyRepository.java   # Cache wrapper
+│       ├── InfinispanServiceApplication.java
+│       ├── InfinispanBackupRestorer.java
+│       ├── config/InfinispanConfig.java           # EmbeddedCacheManager @Bean
+│       ├── controller/CompanyController.java      # REST identical to hazelcast
+│       └── repository/CompanyRepository.java      # Cache wrapper
 │   └── infinispan-loader/                   # CronJob: download → populate cache
 │       └── src/main/java/com/example/infinispan/loader/
 │           ├── InfinispanLoaderApplication.java
 │           ├── InfinispanLoaderConfig.java
 │           └── DataDownloader.java
 └── kubernetes/
+    ├── backup-pvc.yaml                     # Shared PVC for all pods
     ├── hazelcast-service-deployment.yaml
     ├── hazelcast-loader-cronjob.yaml
     ├── infinispan-service-deployment.yaml
@@ -46,6 +50,7 @@ data-grid-comparison/
 - **Data downloader**: defaults to generating 10,000 mock companies with random names, countries (DE/AT/CH/FR/…), and permissions (READ/WRITE/ADMIN/…). Set `data.source.url` in `application.yml` to point to a real CSV endpoint (`id,name,country,perm1;perm2`).
 - **Refresh cycle**: a Kubernetes CronJob (`0 */12 * * *`) triggers the loader, which clears the map/cache and repopulates it from the data source.
 - **Health probes**: both services expose Spring Boot Actuator with liveness/readiness endpoints for OpenShift.
+- **Cold-start backup**: after every refresh the loader writes a JSON backup file to a shared PVC. On startup, each service checks if the cache is empty and the backup file exists; if so, it loads records via `putIfAbsent` (cluster-safe). This means a full cluster crash recovers automatically within seconds of the first pod restart — no need to wait for the next CronJob.
 
 ## How to Test Locally
 
@@ -114,4 +119,6 @@ You can run both approaches simultaneously on different ports — they use diffe
 2. Update the `image:` fields in the YAML manifests under `kubernetes/`
 3. For Hazelcast: enable `<kubernetes enabled="true"/>` in `hazelcast.xml` (remove or disable multicast)
 4. For Infinispan: enable KUBE_PING JGroups stack (see commented code in `InfinispanConfig.java`)
-5. Apply: `oc apply -f kubernetes/hazelcast-service-deployment.yaml`
+5. Create the shared PVC: `oc apply -f kubernetes/backup-pvc.yaml`
+6. Apply deployments: `oc apply -f kubernetes/hazelcast-service-deployment.yaml`
+7. Apply CronJobs: `oc apply -f kubernetes/hazelcast-loader-cronjob.yaml`

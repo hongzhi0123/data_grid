@@ -1,15 +1,18 @@
 package com.example.hazelcast.loader;
 
 import com.example.model.CompanyRecord;
+import com.example.model.backup.BackupManager;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.ApplicationContext;
 
+import java.nio.file.Path;
 import java.util.List;
 
 @SpringBootApplication
@@ -20,13 +23,16 @@ public class HazelcastLoaderApplication implements CommandLineRunner {
     private final HazelcastInstance hazelcastInstance;
     private final DataDownloader dataDownloader;
     private final ApplicationContext applicationContext;
+    private final Path backupPath;
 
     public HazelcastLoaderApplication(HazelcastInstance hazelcastInstance,
                                       DataDownloader dataDownloader,
-                                      ApplicationContext applicationContext) {
+                                      ApplicationContext applicationContext,
+                                      @Value("${backup.file.path}") Path backupPath) {
         this.hazelcastInstance = hazelcastInstance;
         this.dataDownloader = dataDownloader;
         this.applicationContext = applicationContext;
+        this.backupPath = backupPath;
     }
 
     public static void main(String[] args) {
@@ -49,6 +55,10 @@ public class HazelcastLoaderApplication implements CommandLineRunner {
                 companyMap.put(company.getId(), company);
             }
             log.info("Successfully stored {} records in Hazelcast", companyMap.size());
+
+            log.info("Writing backup to {}", backupPath);
+            BackupManager.save(companies, backupPath);
+            log.info("Backup saved");
 
         } catch (Exception e) {
             log.error("Failed to load data", e);
